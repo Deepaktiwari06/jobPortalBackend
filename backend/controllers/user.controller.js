@@ -8,6 +8,7 @@ export const register = async (req, res) => {
   try {
     const { fullname, email, phonenumber, password, role } = req.body;
 
+    // 1️⃣ Basic validation
     if (!fullname || !email || !phonenumber || !password || !role) {
       return res.status(400).json({
         message: "All fields are required",
@@ -15,8 +16,17 @@ export const register = async (req, res) => {
       });
     }
 
-    const userExists = await User.findOne({ email });
+    // 2️⃣ Role validation (MAIN FIX)
+    const allowedRoles = ["student", "recruiter"];
+    if (!allowedRoles.includes(role)) {
+      return res.status(400).json({
+        message: "Role must be either student or recruiter",
+        success: false,
+      });
+    }
 
+    // 3️⃣ Check existing user
+    const userExists = await User.findOne({ email });
     if (userExists) {
       return res.status(400).json({
         message: "User already exists",
@@ -24,23 +34,25 @@ export const register = async (req, res) => {
       });
     }
 
+    // 4️⃣ Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
+    // 5️⃣ Create user
     await User.create({
       fullname,
       phonenumber,
       email,
       password: hashedPassword,
-      role,
+      role, // ✅ now safe
     });
 
     return res.status(201).json({
-      message: "Account created successfully",
+      message: `Account created as ${role}`,
       success: true,
     });
 
   } catch (error) {
-    console.log(error);
+    console.log("REGISTER ERROR =>", error.message);
     return res.status(500).json({
       message: "Server error",
       success: false,
@@ -54,14 +66,25 @@ export const login = async (req, res) => {
   try {
     const { email, password, role } = req.body;
 
-    if (!email || !password) {
+    // 1️⃣ Validation
+    if (!email || !password || !role) {
       return res.status(400).json({
-        message: "All fields are required",
+        message: "Email, password and role are required",
         success: false,
       });
     }
 
-    const user = await User.findOne({ email });
+    // 2️⃣ Allowed roles check
+    const allowedRoles = ["student", "recruiter"];
+    if (!allowedRoles.includes(role)) {
+      return res.status(400).json({
+        message: "Invalid role",
+        success: false,
+      });
+    }
+
+    // 3️⃣ Get user WITH password
+    const user = await User.findOne({ email }).select("+password");
 
     if (!user) {
       return res.status(400).json({
@@ -70,8 +93,16 @@ export const login = async (req, res) => {
       });
     }
 
-    const isMatch = await bcrypt.compare(password, user.password);
+    // 4️⃣ Role match check (MAIN POINT)
+    if (user.role !== role) {
+      return res.status(403).json({
+        message: "Role does not match",
+        success: false,
+      });
+    }
 
+    // 5️⃣ Password match
+    const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(400).json({
         message: "Invalid credentials",
@@ -79,6 +110,7 @@ export const login = async (req, res) => {
       });
     }
 
+    // 6️⃣ Token
     const token = jwt.sign(
       { userId: user._id, role: user.role },
       process.env.JWT_SECRET,
@@ -103,13 +135,13 @@ export const login = async (req, res) => {
 
   } catch (error) {
     console.log("LOGIN ERROR =>", error.message);
-
     return res.status(500).json({
-      message: error.message,
+      message: "Server error",
       success: false,
     });
   }
 };
+
 
 // ================= LOGOUT =================
 

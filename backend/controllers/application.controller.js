@@ -16,7 +16,7 @@ export const applyJob = async (req, res) => {
     }
 
     const userId = req.user.userId;
-    const jobId = req.params.id;
+    const jobId = req.params.jobId;
 
     if (!jobId) {
       return res.status(400).json({
@@ -125,7 +125,7 @@ export const getApplicants = async (req, res) => {
       });
     }
 
-    const jobId = req.params.id;
+    const jobId = req.params.jobId;
 
     const job = await Job.findById(jobId)
       .populate({
@@ -181,7 +181,7 @@ export const updateStatus = async (req, res) => {
     }
 
     const { status } = req.body;
-    const applicationId = req.params.id;
+    const applicationId = req.params.applicationId;
 
     if (!status) {
       return res.status(400).json({

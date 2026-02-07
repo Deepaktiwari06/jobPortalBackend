@@ -5,71 +5,66 @@
 
 export const postJob = async (req, res) => {
   try {
-
-    // ROLE CHECK
-    if (req.user.role !== "recruiter") {
-      return res.status(403).json({
-        message: "Only recruiter can post jobs",
-        success: false
-      });
-    }
-
     const {
       title,
       description,
-      requirments,
-      location,
+      requirements,
       salary,
+      experienceLevel,
+      location,
       jobType,
-      experience,
       position,
       companyId,
     } = req.body;
 
-    // VALIDATION
+    // 1️⃣ Basic validation
     if (
       !title ||
       !description ||
-      !requirments ||
-      !location ||
+      !requirements ||
       !salary ||
+      experienceLevel === undefined ||
+      !location ||
       !jobType ||
-      !experience ||
       !position ||
       !companyId
     ) {
       return res.status(400).json({
         message: "All fields are required",
-        success: false
+        success: false,
       });
     }
 
-    const userId = req.user.userId;
+    // 2️⃣ Convert requirements string → array
+    const requirementsArray = Array.isArray(requirements)
+      ? requirements
+      : requirements.split(",").map(r => r.trim());
 
+    // 3️⃣ Create job
     const job = await Job.create({
       title,
       description,
-      requirments: requirments.split(",").map(skill => skill.trim()),
+      requirements: requirementsArray,
+      salary: Number(salary),
+      experienceLevel: Number(experienceLevel),
       location,
-      salary,
-      jobType,
-      experienceLevel: experience,
-      position,
-      company: companyId,
-      created_by: userId,
+      jobType, // must be enum value
+      position: Number(position),
+      company: companyId,          // ✅ FIXED
+      created_by: req.user.userId, // ✅ FIXED
     });
 
     return res.status(201).json({
       message: "Job created successfully",
-      job,
       success: true,
+      job,
     });
 
   } catch (error) {
-    console.log(error);
+    console.log("POST JOB ERROR =>", error.message);
     return res.status(500).json({
       message: "Server error",
-      success: false
+      success: false,
     });
   }
 };
@@ -141,7 +136,6 @@ export const getJobById = async (req, res) => {
 
 export const getAdminJobs = async (req, res) => {
   try {
-
     const recruiterId = req.user.userId;
 
     const jobs = await Job.find({ created_by: recruiterId })
@@ -149,15 +143,16 @@ export const getAdminJobs = async (req, res) => {
       .sort({ createdAt: -1 });
 
     return res.status(200).json({
-      jobs,
       success: true,
+      jobs,
     });
 
   } catch (error) {
-    console.log(error);
+    console.log("GET RECRUITER JOBS ERROR =>", error.message);
     return res.status(500).json({
       message: "Server error",
-      success: false
+      success: false,
     });
   }
 };
+
